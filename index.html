@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Viral Growth AI</title>
+<style>
+:root{--bg:#f6f8fb;--card:#fff;--ink:#14213d;--mute:#5b6678;--line:#e1e6ee;--acc:#1b6ef3;--bad:#c62828;--ok:#1b7f3b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh}
+nav{width:220px;background:#fff;border-right:1px solid var(--line);padding:16px 10px;position:sticky;top:0;height:100vh;flex-shrink:0}
+nav h1{font-size:18px;margin:4px 10px 16px}nav button{display:block;width:100%;text-align:left;padding:12px;border:0;background:none;border-radius:8px;font-size:15px;color:var(--ink);cursor:pointer}
+nav button.on{background:#e8f0fe;color:var(--acc);font-weight:600}
+main{flex:1;padding:20px;min-width:0;max-width:1000px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat b{display:block;font-size:26px}.stat span{color:var(--mute);font-size:13px}
+button.p{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:12px 16px;font-size:15px;cursor:pointer;min-height:44px}
+button.s{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;min-height:44px}
+button:disabled{opacity:.5}
+input,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;margin:4px 0 10px}
+textarea{min-height:90px}.vid{display:flex;gap:12px;align-items:flex-start}.vid img{width:128px;border-radius:6px;flex-shrink:0}
+.err{color:var(--bad)}.ok{color:var(--ok)}.mute{color:var(--mute);font-size:13px}pre{white-space:pre-wrap;font-family:inherit}
+@media(max-width:700px){body{flex-direction:column}nav{width:100%;height:auto;position:static;display:flex;overflow-x:auto;padding:8px}nav h1{display:none}nav button{white-space:nowrap;width:auto}.vid{flex-direction:column}.vid img{width:100%}}
+</style></head><body>
+<nav><h1>Viral Growth AI</h1>
+<button data-t="dash" class="on">Dashboard</button><button data-t="studio">Channel Studio</button><button data-t="vids">Content Manager</button>
+<button data-t="seo">SEO &amp; Growth</button><button data-t="ana">Analytics</button><button data-t="comp">Competitors</button><button data-t="viral">Viral Finder</button><button data-t="kw">Keywords</button>
+<button data-t="coach">AI Growth Coach</button><button data-t="maker">AI Video Maker</button><button data-t="editor">Clip Editor</button><button data-t="thumb">Thumbnail Studio</button>
+<button data-t="auto">Autopilot</button><button data-t="money">Monetization</button><button data-t="up">Upload Center</button><button data-t="plan">Content Planner</button><button data-t="set">Settings</button></nav>
+<main id="m"></main>
+<script>
+// Set this to your deployed Worker URL
+const API="https://viral-growth-ai.kidz411.workers.dev";
+const $=s=>document.querySelector(s), m=$("#m");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const n=x=>Number(x||0).toLocaleString();
+const adminKey=()=>localStorage.getItem("adminKey")||"";
+async function api(p,body){
+  const r=await fetch(API+p,{method:body?"POST":"GET",headers:{"X-Admin-Key":adminKey(),"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({error:"Bad response from server"}));
+  if(!r.ok)throw new Error(d.error||("Error "+r.status));return d;
+}
+const fail=e=>`<div class="card err">${esc(e.message)}</div>`;
+const load=()=>m.innerHTML='<div class="card">Loading…</div>';
+let videos=[];
+
+const tabs={
+async dash(){load();
+  try{const c=await api("/api/channel");const s=c.statistics;const vl=await api("/api/videos").catch(()=>[]);const sc=scores(c,vl);
+  m.innerHTML=`<div class="card"><h2>${esc(c.snippet.title)}</h2><p class="mute">${esc(c.snippet.customUrl||"")}</p>
+  <div class="grid"><div class="stat"><b>${s.hiddenSubscriberCount?"Hidden":n(s.subscriberCount)}</b><span>Subscribers</span></div>
+  <div class="stat"><b>${n(s.viewCount)}</b><span>Total views</span></div><div class="stat"><b>${n(s.videoCount)}</b><span>Videos</span></div></div>
+  <div class="grid" style="margin:14px 0">${ring(sc.seo,"Channel SEO")}${ring(sc.perf,"Content performance")}<div class="stat"><b>${sc.freq}</b><span>Uploads in last 30 days</span></div></div><p class="mute">Scores are this app\'s own heuristics, not YouTube data. Data from your connected YouTube channel. Watch hours and revenue need the Analytics API (next phase).</p>
+  <button class="s" onclick="tabs.dash()">Refresh</button></div>
+  <div class="card"><b>Monetization (YouTube Partner Program)</b><p>Check the current official requirements and your progress in YouTube Studio → Earn. Requirements change, so this app does not hard-code them.</p>
+  <a href="https://studio.youtube.com/" target="_blank" rel="noopener">Open YouTube Studio</a></div>`}
+  catch(e){m.innerHTML=fail(e)}},
+async vids(){load();
+  try{videos=await api("/api/videos");
+  m.innerHTML=`<h2>Content Manager</h2>`+videos.map((v,i)=>`<div class="card vid">
+  <img src="${esc(v.snippet.thumbnails?.medium?.url)}" alt="">
+  <div style="flex:1;min-width:0"><b>${esc(v.snippet.title)}</b>
+  <div class="mute">${n(v.statistics.viewCount)} views · ${n(v.statistics.likeCount)} likes · ${esc(v.status.privacyStatus)} · ${esc(v.snippet.publishedAt.slice(0,10))}</div>
+  <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="s" onclick="edit(${i})">Edit</button>
+  <button class="p" onclick="improve(${i})">Improve with AI</button>
+  <a href="https://youtu.be/${v.id}" target="_blank" rel="noopener" class="s" style="padding:12px;text-decoration:none;color:inherit">Open</a></div>
+  <div id="e${i}"></div></div></div>`).join("")||'<div class="card">No videos yet.</div>'}
+  catch(e){m.innerHTML=fail(e)}},
+coach(){m.innerHTML=`<h2>AI Growth Coach</h2><div class="card">
+  <textarea id="q" placeholder="e.g. Which of my videos need improvement? What should I upload next?"></textarea>
+  <button class="p" id="ask">Ask coach</button><pre id="ans"></pre></div>`;
+  $("#ask").onclick=async()=>{const b=$("#ask");b.disabled=true;$("#ans").textContent="Thinking…";
+  try{$("#ans").textContent=(await api("/api/coach",{question:$("#q").value})).answer}
+  catch(e){$("#ans").innerHTML=`<span class="err">${esc(e.message)}</span>`}b.disabled=false}},
+async set(){let st="unknown";try{st=(await api("/api/status")).connected?"Connected":"Not connected"}catch(e){st=e.message}
+  m.innerHTML=`<h2>Settings</h2><div class="card"><b>Admin key</b>
+  <input id="k" type="password" value="${esc(adminKey())}" placeholder="Your ADMIN_KEY secret">
+  <button class="s" onclick="localStorage.setItem('adminKey',$('#k').value);tabs.set()">Save key</button></div>
+  <div class="card"><b>YouTube:</b> ${esc(st)}<br><br>
+  <button class="p" onclick="location.href=API+'/auth/login?k='+encodeURIComponent(adminKey())">Connect / reconnect YouTube</button>
+  <button class="s" onclick="if(confirm('Disconnect YouTube?'))api('/api/disconnect',{}).then(tabs.set)">Disconnect</button></div>${setExtra()}`}
+};
+
+const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}, sv=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const inp=(id,ph,v="")=>`<input id="${id}" placeholder="${ph}" value="${esc(v)}">`;
+const btn=(t,f,c="p")=>`<button class="${c}" onclick="${f}">${t}</button>`;
+const out=h=>($("#out").innerHTML=h);
+async function run(fn){out('<div class="card">Working…</div>');try{await fn()}catch(e){out(fail(e))}}
+const q=o=>new URLSearchParams(o).toString();
+Object.assign(tabs,{
+async studio(){load();try{const c=await api("/api/channel"),b=c.brandingSettings.channel||{};
+ m.innerHTML=`<h2>Channel Studio</h2><div class="card"><p class="mute">Handle: ${esc(c.snippet.customUrl||"")} · Audience: ${c.status?.madeForKids?"Made for kids":"Set at video level"}</p>
+ <label>Description<textarea id="cd">${esc(b.description)}</textarea></label><label>Keywords (space separated, quote phrases)${inp("ck","",b.keywords)}</label>
+ <label>Country code (e.g. PK)${inp("cc","",b.country)}</label>${btn("Save to YouTube","saveCh()")}
+ <p class="mute">Banner, profile picture, links and channel-level audience can't be changed by the API: <a href="https://studio.youtube.com/" target="_blank" rel="noopener">edit them in YouTube Studio</a>.</p></div>`}catch(e){m.innerHTML=fail(e)}},
+ana(){const d=x=>new Date(Date.now()-x*864e5).toISOString().slice(0,10);
+ m.innerHTML=`<h2>Analytics</h2><div class="card">${inp("as","",d(28))}${inp("ae","",d(1))}${btn("Load","anaGo()")}</div><div id="out"></div>`;anaGo()},
+comp(){m.innerHTML=`<h2>Competitor Research</h2><div class="card">${inp("cq","Your niche, e.g. kids moral stories")}${btn("Find channels","compGo()")}</div><div id="out"></div>`},
+viral(){m.innerHTML=`<h2>Viral Video Finder</h2><div class="card">${inp("vq","Topic")}${inp("vr","Country code","US")}${inp("vd","Published within days","30")}
+ <select id="vu" style="padding:10px"><option value="">Any length</option><option value="short">Under 4 min</option><option value="medium">4-20 min</option><option value="long">Over 20 min</option></select><br><br>${btn("Search","viralGo()")}</div><div id="out"></div>`},
+kw(){m.innerHTML=`<h2>Keyword Research</h2><div class="card">${inp("kq","Keyword")}${btn("Find keywords","kwGo()")}</div><div id="out"></div>`},
+maker(){const pl=ls("plan");m.innerHTML=`<h2>AI Video Maker</h2><div class="card">${inp("mn","Channel niche / topic",ls("niche",""))}${btn("1. Find original ideas","ideaGo()")}</div><div id="ideas"></div><div id="out">${pl?planHtml(pl):""}</div>`},
+editor(){m.innerHTML=`<h2>Clip Editor</h2><div class="card"><p>Join real video clips in order. It records in real time (6 clips of 10s take about a minute) and exports WebM. Keep this tab open while exporting.</p>
+ <input type="file" id="ef" accept="video/*" multiple onchange="edList(this.files)"><div id="el"></div><div id="out"></div></div>`},
+thumb(){m.innerHTML=`<h2>Thumbnail Studio</h2><div class="card"><canvas id="cv" width="1280" height="720" style="width:100%;border:1px solid var(--line);border-radius:8px"></canvas>
+ <input type="file" accept="image/*" id="tb" onchange="thLoad(this.files[0])">${inp("tt","Text","")}<label>Text colour <input type="color" id="tc" value="#ffffff"></label> <label>Background <input type="color" id="tg" value="#1b6ef3"></label>
+ <label>Size <input type="range" id="ts" min="40" max="200" value="120"></label>${btn("Preview","thDraw()","s")} ${btn("Download","thDl()","s")}
+ <hr>${inp("tv","Video ID to upload to")}${btn("Upload thumbnail to YouTube","thUp()")}<p class="mute">Show what's actually in the video. Custom thumbnails need a verified channel.</p></div>`;thDraw()},
+up(){const d=ls("plan")?.metadata||{};m.innerHTML=`<h2>Upload Center</h2><div class="card"><input type="file" id="uf" accept="video/*">${inp("ut","Title",d.title)}<textarea id="ud" placeholder="Description">${esc([d.description,(d.hashtags||[]).join(" ")].filter(Boolean).join("\n\n"))}</textarea>
+ ${inp("ug","Tags, comma separated",(d.tags||[]).join(", "))}<label>Visibility <select id="up"><option>private</option><option>unlisted</option><option>public</option></select></label>
+ <label>Audience <select id="uk"><option value="">Choose…</option><option value="true">Made for kids</option><option value="false">Not made for kids</option></select></label>
+ <label>Schedule (optional) <input type="datetime-local" id="us"></label>${btn("Review & upload","upGo()")}<div id="out"></div></div>`},
+async plan(){load();try{const it=await api("/api/plan");planItems=it;planDraw()}catch(e){m.innerHTML=fail(e)}}
+});
+let planItems=[];
+async function saveCh(){if(!confirm("Update channel details on YouTube?"))return;try{await api("/api/channel/update",{description:$("#cd").value,keywords:$("#ck").value,country:$("#cc").value,approved:true});alert("Saved.")}catch(e){alert(e.message)}}
+async function anaGo(){run(async()=>{const r=await api("/api/analytics?"+q({start:$("#as").value,end:$("#ae").value}));const rows=r.daily.rows||[];const T=i=>rows.reduce((a,x)=>a+x[i],0);
+ const mx=Math.max(1,...rows.map(x=>x[1]));const list=(t,o)=>`<div class="card"><b>${t}</b>${(o.rows||[]).map(x=>`<div>${esc(x[0])}: ${n(x[1])}</div>`).join("")||'<p class="mute">No data</p>'}</div>`;
+ out(`<div class="card"><div class="grid"><div class="stat"><b>${n(T(1))}</b><span>Views</span></div><div class="stat"><b>${n(Math.round(T(2)/60))}</b><span>Watch hours</span></div>
+ <div class="stat"><b>${rows.length?Math.round(T(3)/rows.length):0}s</b><span>Avg view duration</span></div><div class="stat"><b>${n(T(4)-T(5))}</b><span>Net subscribers</span></div></div>
+ <div style="display:flex;align-items:flex-end;gap:2px;height:100px;margin-top:14px">${rows.map(x=>`<div title="${x[0]}: ${x[1]}" style="flex:1;background:var(--acc);height:${x[1]/mx*100}%"></div>`).join("")}</div></div>${list("Traffic sources",r.traffic)}${list("Top countries",r.geo)}${list("Devices",r.device)}
+ <div id="ex"></div>`);extraGo()})}
+async function extraGo(){try{const r=await api("/api/analytics/extra?"+q({start:$("#as").value,end:$("#ae").value}));
+ $("#ex").innerHTML=`<div class="card"><b>Impressions / CTR</b><p>${r.impressions==null?"Not available from the API for this channel.":n(r.impressions)+" impressions · "+(r.ctr*1).toFixed(1)+"% CTR"}</p></div>
+ <div class="card"><b>Video performance and retention</b><p class="mute">Compared with ${r.period.prev[0]} to ${r.period.prev[1]}</p>${r.rows.map(x=>`<div style="margin:8px 0"><a href="https://youtu.be/${x.id}" target="_blank" rel="noopener">${esc(x.title)}</a><br><span class="mute">${n(x.views)} views · ${x.retentionPct}% avg viewed · ${x.change==null?"no prior data":(x.change>0?"+":"")+x.change+"%"}</span> ${x.change<=-30?'<b class="err">Declining</b>':x.change>=50?'<b class="ok">Gaining momentum</b>':""}</div>`).join("")}</div>
+ <div class="card">${btn("Get AI recommendations","anaAI()")}<pre id="aa"></pre></div>`;window._ana=r}catch(e){$("#ex").innerHTML=fail(e)}}
+async function anaAI(){$("#aa").textContent="Thinking…";try{$("#aa").textContent=(await api("/api/coach",{question:"Based on these analytics, what should I fix and do next? "+JSON.stringify(_ana.rows.slice(0,10))})).answer}catch(e){$("#aa").textContent=e.message}}
+async function compGo(){run(async()=>{const r=await api("/api/competitors?q="+encodeURIComponent($("#cq").value));window._c=r;sv("niche",$("#cq").value);
+ out(r.map((c,i)=>`<div class="card vid"><img src="${esc(c.snippet.thumbnails?.default?.url)}" style="width:64px"><div style="flex:1"><b>${esc(c.snippet.title)}</b><div class="mute">${n(c.statistics.subscriberCount)} subs · ${n(c.statistics.viewCount)} views · ${n(c.statistics.videoCount)} videos</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${btn("Top videos",`cvids(${i})`,"s")}${btn("Save",`saveComp(${i})`,"s")}${btn("Analyze strategy",`cstrat(${i})`,"s")}${btn("Make a better video",`cbetter(${i})`)}</div><div id="cv${i}"></div></div></div>`).join("")||'<div class="card">No channels found.</div>')})}
+function saveComp(i){const s=ls("comps",[]);s.push({id:_c[i].id,title:_c[i].snippet.title});sv("comps",s);alert("Saved")}
+async function cvids(i){const b=$("#cv"+i);b.innerHTML="Loading…";try{const v=await api("/api/competitor/videos?id="+_c[i].id);_c[i].v=v;b.innerHTML=v.map(x=>`<div class="mute"><a href="https://youtu.be/${x.id}" target="_blank" rel="noopener">${esc(x.snippet.title)}</a> · ${n(x.statistics.viewCount)} views · ${x.snippet.publishedAt.slice(0,10)}</div>`).join("")}catch(e){b.innerHTML=fail(e)}}
+async function cbetter(i){if(!_c[i].v)await cvids(i);tabs.maker();$("#mn").value=ls("niche","");window._ev=(_c[i].v||[]).map(x=>({title:x.snippet.title,views:x.statistics.viewCount}));ideaGo()}
+async function viralGo(){run(async()=>{const r=await api("/api/viral?"+q({q:$("#vq").value,region:$("#vr").value,days:$("#vd").value,dur:$("#vu").value}));window._ev=r.slice(0,8).map(x=>({title:x.title,views:x.views}));
+ out(r.map(x=>`<div class="card vid"><img src="${esc(x.thumb)}"><div style="flex:1"><a href="https://youtu.be/${x.id}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a>
+ <div class="mute">${esc(x.channel)} · ${n(x.views)} views · ${n(x.viewsPerDay)}/day · ${x.subs==null?"subs hidden":n(x.subs)+" subs"} · ${x.published.slice(0,10)}</div>
+ <p>${x.outlier?`<b class="ok">Outlier:</b> ${x.ratio}x its channel's subscriber count in the last ${$("#vd").value} days, so the topic is likely driving it.`:`Not flagged: ${x.ratio?x.ratio+"x subs":"not enough data"}. High views alone don't mean viral.`}</p></div></div>`).join(""))})}
+async function kwGo(){run(async()=>{const r=await api("/api/keywords?q="+encodeURIComponent($("#kq").value));const l=a=>a.map(k=>`<div>${esc(k)}</div>`).join("")||"None";
+ out(`<div class="card"><b>Related searches</b>${l(r.related)}</div><div class="card"><b>Question and long-tail searches</b>${l(r.questions)}</div><p class="mute">${esc(r.note)}</p>`)})}
+async function ideaGo(){const b=$("#ideas");b.innerHTML='<div class="card">Generating…</div>';try{sv("niche",$("#mn").value);const r=await api("/api/ai/idea",{niche:$("#mn").value,evidence:window._ev});window._id=r.ideas;
+ b.innerHTML=r.ideas?r.ideas.map((x,i)=>`<div class="card"><b>${esc(x.concept)}</b><p>${esc(x.why)}</p><p class="mute">${esc(x.audience)} · ${esc(x.duration)} · ${esc(x.format)}<br>Hook: ${esc(x.hook)}</p>${btn("2. Plan this video",`planGo(${i})`)}</div>`).join(""):`<pre>${esc(r.raw)}</pre>`}catch(e){b.innerHTML=fail(e)}}
+async function planGo(i){out('<div class="card">Writing script, scenes and metadata (can take a minute)…</div>');try{const r=await api("/api/ai/plan",{idea:_id[i]});if(!r.plan){out(`<pre>${esc(r.raw)}</pre>`);return}r.plan.done=[];sv("plan",r.plan);out(planHtml(r.plan))}catch(e){out(fail(e))}}
+const planHtml=p=>`<div class="card"><b>Script</b><pre>${esc(p.script)}</pre></div>`+(p.scenes||[]).map((s,i)=>`<div class="card"><label><input type="checkbox" style="width:auto" ${p.done?.includes(i)?"checked":""} onchange="sceneDone(${i},this.checked)"> <b>Scene ${s.n} (10s) done</b></label>
+ <p class="mute">${esc(s.environment)} · ${esc(s.camera)} · ${esc(s.transition)}</p><pre id="sp${i}">${esc(s.prompt)}</pre>${btn("Copy prompt",`navigator.clipboard.writeText($('#sp${i}').textContent)`,"s")}
+ <a href="${ls("pg","https://www.youtube.com/")}" target="_blank" rel="noopener">Open AI Playground</a><br><label>Generated clip <input type="file" accept="video/*" onchange="sceneClips[${i}]=this.files[0]"></label></div>`).join("")+btn("Send clips to Clip Editor","toEditor()")+`<div class="card"><b>Metadata saved for the Upload Center</b><pre>${esc(JSON.stringify(p.metadata,null,1))}</pre><p class="mute">YouTube's AI video tool can't be filled automatically: copy each prompt there and generate the clips yourself.</p></div>`;
+function sceneDone(i,on){const p=ls("plan");p.done=(p.done||[]).filter(x=>x!=i);if(on)p.done.push(i);sv("plan",p)}
+let clips=[];
+function edList(f){clips=[...f].map(file=>({file,s:0,e:0}));edDraw()}
+function edDraw(){$("#el").innerHTML=clips.map((c,i)=>`<div class="card"><b>${i+1}. ${esc(c.file.name)}</b> <button class="s" onclick="edMv(${i},-1)">Up</button><button class="s" onclick="edMv(${i},1)">Down</button>
+ <br><label>Trim start s <input type="number" style="width:80px" value="${c.s}" onchange="clips[${i}].s=+this.value"></label> <label>end s (0 = full) <input type="number" style="width:80px" value="${c.e}" onchange="clips[${i}].e=+this.value"></label></div>`).join("")+(clips.length?btn("Join & export","edGo()"):"")}
+function edMv(i,d){const j=i+d;if(j<0||j>=clips.length)return;[clips[i],clips[j]]=[clips[j],clips[i]];edDraw()}
+async function edGo(){const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const x=cv.getContext("2d"),ac=new AudioContext(),dest=ac.createMediaStreamDestination();
+ const rec=new MediaRecorder(new MediaStream([...cv.captureStream(30).getTracks(),...dest.stream.getTracks()]),{mimeType:"video/webm"});const ch=[];rec.ondataavailable=e=>ch.push(e.data);
+ rec.start();let k=0;for(const c of clips){out(`<div class="card">Recording clip ${++k} of ${clips.length}…</div>`);const v=document.createElement("video");v.src=URL.createObjectURL(c.file);v.playsInline=true;await new Promise(r=>v.onloadedmetadata=r);
+  const src=ac.createMediaElementSource(v);src.connect(dest);v.currentTime=c.s||0;const end=c.e>0?c.e:v.duration;await v.play();
+  await new Promise(res=>{const f=()=>{x.drawImage(v,0,0,1280,720);if(v.currentTime>=end||v.ended){v.pause();res()}else requestAnimationFrame(f)};f()})}
+ rec.stop();await new Promise(r=>rec.onstop=r);const b=new Blob(ch,{type:"video/webm"});out(`<div class="card ok">Done. <a download="final-video.webm" href="${URL.createObjectURL(b)}">Download final video</a><br><video controls src="${URL.createObjectURL(b)}" style="width:100%"></video></div>`)}
+let bg=null;function thLoad(f){const i=new Image();i.onload=()=>{bg=i;thDraw()};i.src=URL.createObjectURL(f)}
+function thDraw(){const c=$("#cv"),x=c.getContext("2d");x.fillStyle=$("#tg").value;x.fillRect(0,0,1280,720);if(bg)x.drawImage(bg,0,0,1280,720);const sz=+$("#ts").value;x.font=`800 ${sz}px system-ui`;x.fillStyle=$("#tc").value;x.strokeStyle="#000";x.lineWidth=sz/10;x.textBaseline="middle";
+ $("#tt").value.split("\n").forEach((l,i)=>{x.strokeText(l,50,360+i*sz*1.1);x.fillText(l,50,360+i*sz*1.1)})}
+document.addEventListener("input",e=>{if(e.target.closest("#cv,.card")&&$("#cv"))thDraw()});
+const thBlob=()=>new Promise(r=>$("#cv").toBlob(r,"image/jpeg",.9));
+async function thDl(){const a=document.createElement("a");a.href=URL.createObjectURL(await thBlob());a.download="thumbnail.jpg";a.click()}
+async function thUp(){if(!$("#tv").value||!confirm("Set this as the video's thumbnail?"))return;const b=await thBlob();if(b.size>2e6){alert("Over 2 MB: simplify the image.");return}
+ const r=await fetch(API+"/api/thumbnail?id="+encodeURIComponent($("#tv").value),{method:"POST",headers:{"X-Admin-Key":adminKey()},body:b});const d=await r.json();alert(r.ok?"Thumbnail updated.":d.error)}
+async function upGo(){const f=$("#uf").files[0];if(!f||!$("#ut").value)return out(fail(new Error("Choose a video file and enter a title.")));if($("#uk").value==="")return out(fail(new Error("Choose the video's audience setting.")));
+ if(!confirm(`Upload "${$("#ut").value}" as ${$("#us").value?"scheduled":$("#up").value} to your channel?`))return;
+ try{const body={approved:true,size:f.size,type:f.type,title:$("#ut").value,description:$("#ud").value,tags:$("#ug").value.split(",").map(s=>s.trim()).filter(Boolean),privacyStatus:$("#up").value,madeForKids:$("#uk").value=="true",publishAt:$("#us").value?new Date($("#us").value).toISOString():undefined};
+ const {uploadUrl}=await api("/api/upload/init",body);const x=new XMLHttpRequest();x.open("PUT",uploadUrl);x.upload.onprogress=e=>out(`<div class="card">Uploading ${Math.round(e.loaded/e.total*100)}%</div>`);
+ x.onload=()=>{let d={};try{d=JSON.parse(x.responseText)}catch{}x.status<300&&d.id?out(`<div class="card ok">YouTube confirmed the upload. <a href="https://youtu.be/${d.id}" target="_blank" rel="noopener">Open video</a> (ID ${d.id})</div>`):out(fail(new Error("Upload failed: "+(d.error?.message||x.status))))};
+ x.onerror=()=>out(fail(new Error("Network error. The upload was interrupted; start it again.")));x.send(f)}catch(e){out(fail(e))}}
+function planDraw(){const it=planItems.slice().sort((a,b)=>a.date.localeCompare(b.date));m.innerHTML=`<h2>Content Planner</h2><div class="card">${inp("pt","Video title or idea")}<input type="date" id="pd"><select id="ps"><option>draft</option><option>planned</option><option>scheduled</option><option>published</option></select><br><br>${btn("Add","planAdd()")} ${btn("Add AI ideas as drafts","planAI()","s")}</div>`+
+ it.map((x,i)=>`<div class="card"><b>${esc(x.title)}</b><div class="mute">${esc(x.status)}</div><input type="date" value="${x.date}" onchange="planItems[${planItems.indexOf(x)}].date=this.value;planSave()"> ${btn("Remove",`planItems.splice(${planItems.indexOf(x)},1);planSave()`,"s")}</div>`).join("")+`<p class="mute">Upload timing doesn't guarantee views; consistency matters more. Reminders: this app can't push notifications, so add due dates to your phone calendar.</p>`}
+async function planSave(){try{await api("/api/plan",{items:planItems});planDraw()}catch(e){alert(e.message)}}
+function planAdd(){if(!$("#pt").value||!$("#pd").value)return;planItems.push({title:$("#pt").value,date:$("#pd").value,status:$("#ps").value});planSave()}
+async function planAI(){try{const r=await api("/api/ai/idea",{niche:ls("niche","kids stories")});const d=new Date();(r.ideas||[]).forEach((x,i)=>{d.setDate(d.getDate()+3);planItems.push({title:x.concept,date:d.toISOString().slice(0,10),status:"draft"})});planSave()}catch(e){alert(e.message)}}
+
+function ring(v,l){const r=34,c=2*Math.PI*r;return `<div class="stat" style="text-align:center"><svg width="90" height="90" viewBox="0 0 90 90"><circle cx="45" cy="45" r="${r}" fill="none" stroke="#e1e6ee" stroke-width="9"/><circle cx="45" cy="45" r="${r}" fill="none" stroke="${v>=70?"#1b7f3b":v>=40?"#1b6ef3":"#c62828"}" stroke-width="9" stroke-dasharray="${c*v/100} ${c}" transform="rotate(-90 45 45)" stroke-linecap="round"/><text x="45" y="51" text-anchor="middle" font-size="20" font-weight="700" fill="#14213d">${v}</text></svg><span>${l}</span></div>`}
+function scores(c,vl){const b=c.brandingSettings?.channel||{},L=vl.length||1,has=f=>vl.filter(f).length/L;
+ const seo=Math.round((b.description?.length>=200?25:b.description?10:0)+(b.keywords?15:0)+(vl.length&&vl.reduce((a,v)=>a+v.snippet.title.length,0)/L>=30&&vl.reduce((a,v)=>a+v.snippet.title.length,0)/L<=70?20:8)+has(v=>(v.snippet.tags||[]).length>=5)*20+has(v=>v.snippet.description.length>=100)*20);
+ const vw=vl.map(v=>+v.statistics.viewCount),avg=vw.reduce((a,b)=>a+b,0)/L,rec=vw.slice(0,5).reduce((a,b)=>a+b,0)/Math.min(5,L||1);
+ return{seo,perf:vl.length?Math.min(100,Math.round(rec/Math.max(avg,1)*60)):0,freq:vl.filter(v=>Date.now()-new Date(v.snippet.publishedAt)<30*864e5).length}}
+async function cstrat(i){const b=$("#cv"+i);b.innerHTML="Analyzing…";try{const [top,rec]=await Promise.all([api("/api/competitor/videos?id="+_c[i].id),api("/api/competitor/videos?id="+_c[i].id+"&order=date")]);
+ const f=a=>a.map(x=>({title:x.snippet.title,views:x.statistics.viewCount,date:x.snippet.publishedAt.slice(0,10),duration:x.contentDetails.duration}));
+ const r=await api("/api/ai/strategy",{channel:{name:_c[i].snippet.title,subs:_c[i].statistics.subscriberCount,videos:_c[i].statistics.videoCount},top:f(top),recent:f(rec),myNiche:ls("niche","")});b.innerHTML=`<pre>${esc(r.answer)}</pre>`}catch(e){b.innerHTML=fail(e)}}
+const TH={subs:1000,hours:4000,shorts:10000000};
+async function moneyGo(){run(async()=>{const d=await api("/api/monetization"),t=ls("th",TH),ck=ls("ck",{});
+ const bar=(l,v,g)=>`<div style="margin:12px 0"><b>${l}</b>: ${v==null?"unavailable":n(v)+" / "+n(g)}<div style="background:#e1e6ee;border-radius:6px;height:10px"><div style="width:${v==null?0:Math.min(100,v/g*100)}%;background:var(--acc);height:10px;border-radius:6px"></div></div></div>`;
+ const items=["2-step verification is on","No active Community Guidelines strikes","Content is original and not mass-produced or repetitive","I read the current Partner Program policies","AdSense account ready to link"];
+ out(`<div class="card">${bar("Subscribers",d.subs,t.subs)}${bar("Watch hours, last 365 days (estimate)",d.hours365,t.hours)}${bar("Shorts views, last 90 days",d.shorts90,t.shorts)}<p>Public uploads in last 90 days: ${d.publicUploads90}</p><p class="mute">${esc(d.note)} Goals above are editable defaults. YouTube changes requirements, so confirm the current ones in <a href="https://studio.youtube.com/" target="_blank" rel="noopener">Studio → Earn</a>. Monetization is never guaranteed.</p>
+ ${["subs","hours","shorts"].map(k=>`<label>${k} goal <input type="number" value="${t[k]}" onchange="const x=ls('th',TH);x['${k}']=+this.value;sv('th',x)"></label>`).join(" ")}</div>
+ <div class="card"><b>Checklist (you confirm these)</b>${items.map((x,i)=>`<div><label><input type="checkbox" style="width:auto" ${ck[i]?"checked":""} onchange="const x=ls('ck',{});x[${i}]=this.checked;sv('ck',x)"> ${x}</label></div>`).join("")}</div>
+ <div class="card">${btn("Get AI recommendations","moneyAI()")}<pre id="aa"></pre></div>`);window._mon=d})}
+async function moneyAI(){$("#aa").textContent="Thinking…";try{$("#aa").textContent=(await api("/api/coach",{question:"Give a plan to reach YouTube Partner Program eligibility with original, advertiser-friendly content: storytelling, consistency, retention, returning viewers. Progress: "+JSON.stringify(_mon)})).answer}catch(e){$("#aa").textContent=e.message}}
+tabs.money=()=>{m.innerHTML='<h2>Monetization Growth Center</h2><div id="out"></div>';moneyGo()};
+// AI thumbnail image
+async function thAI(){const p=$("#ti").value||ls("plan",{}).metadata?.thumbnail;if(!p)return alert("Describe the image first.");$("#tstat").textContent="Generating…";
+ try{const r=await api("/api/ai/image",{prompt:p+", YouTube thumbnail, vibrant, no text"});const i=new Image();i.onload=()=>{bg=i;thDraw();$("#tstat").textContent="Done. Add your text below."};i.src="data:image/jpeg;base64,"+r.image}catch(e){$("#tstat").textContent=e.message}}
+const _th=tabs.thumb;tabs.thumb=()=>{_th();const c=$("#cv").parentNode;c.insertAdjacentHTML("afterbegin",`<div style="margin-bottom:10px">${inp("ti","Describe the image (or use the plan's thumbnail concept)",ls("plan",{}).metadata?.thumbnail)}${btn("Generate AI background","thAI()","s")} <span id="tstat" class="mute"></span></div>`)};
+// Editor with captions, audio tracks, fades
+let tracks={};
+function edList(f){clips=[...f].map(file=>({file,s:0,e:0,cap:""}));edDraw()}
+function edDraw(){$("#el").innerHTML=clips.map((c,i)=>`<div class="card"><b>${i+1}. ${esc(c.file.name)}</b> <button class="s" onclick="edMv(${i},-1)">Up</button><button class="s" onclick="edMv(${i},1)">Down</button><br>
+ <label>Trim start s <input type="number" style="width:80px" value="${c.s}" onchange="clips[${i}].s=+this.value"></label> <label>end s (0 = full) <input type="number" style="width:80px" value="${c.e}" onchange="clips[${i}].e=+this.value"></label>
+ <input placeholder="Caption for this clip" value="${esc(c.cap)}" onchange="clips[${i}].cap=this.value"></div>`).join("")+(clips.length?`<div class="card"><b>Audio</b><p class="mute">Background music and narration recordings (audio files).</p>
+ <label>Music <input type="file" accept="audio/*" onchange="tracks.m=this.files[0]"></label> <label>Volume <input type="range" min="0" max="100" value="25" id="mv"></label><br>
+ <label>Narration <input type="file" accept="audio/*" onchange="tracks.n=this.files[0]"></label> <label>Volume <input type="range" min="0" max="100" value="100" id="nv"></label><br>
+ <label>Clip volume <input type="range" min="0" max="100" value="100" id="cvv"></label> <label><input type="checkbox" id="fd" style="width:auto" checked> Fade between clips</label></div>`+btn("Join & export","edGo()"):"")}
+async function edGo(){const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const x=cv.getContext("2d"),ac=new AudioContext(),dest=ac.createMediaStreamDestination(),auds=[];
+ for(const[k,vid]of[["m","mv"],["n","nv"]])if(tracks[k]){const a=new Audio(URL.createObjectURL(tracks[k]));const g=ac.createGain();g.gain.value=$("#"+vid).value/100;ac.createMediaElementSource(a).connect(g).connect(dest);auds.push(a)}
+ const rec=new MediaRecorder(new MediaStream([...cv.captureStream(30).getTracks(),...dest.stream.getTracks()]),{mimeType:"video/webm"});const ch=[];rec.ondataavailable=e=>ch.push(e.data);
+ rec.start();auds.forEach(a=>a.play());let k=0;const cg=ac.createGain();cg.gain.value=$("#cvv").value/100;cg.connect(dest);
+ for(const c of clips){out(`<div class="card">Recording clip ${++k} of ${clips.length}…</div>`);const v=document.createElement("video");v.src=URL.createObjectURL(c.file);v.playsInline=true;await new Promise(r=>v.onloadedmetadata=r);
+  ac.createMediaElementSource(v).connect(cg);v.currentTime=c.s||0;const end=c.e>0?c.e:v.duration,st=c.s||0;await v.play();
+  await new Promise(res=>{const f=()=>{const t=v.currentTime-st,left=end-v.currentTime;x.globalAlpha=1;x.drawImage(v,0,0,1280,720);
+   if($("#fd").checked){const a=Math.max(0,1-Math.min(t,left)/.5);x.fillStyle=`rgba(0,0,0,${a})`;x.fillRect(0,0,1280,720)}
+   if(c.cap){x.font="700 44px system-ui";x.textAlign="center";const w=x.measureText(c.cap).width+40;x.fillStyle="rgba(0,0,0,.6)";x.fillRect(640-w/2,610,w,70);x.fillStyle="#fff";x.fillText(c.cap,640,658)}
+   if(v.currentTime>=end||v.ended){v.pause();res()}else requestAnimationFrame(f)};f()})}
+ auds.forEach(a=>a.pause());rec.stop();await new Promise(r=>rec.onstop=r);const b=new Blob(ch,{type:"video/webm"});out(`<div class="card ok">Done. <a download="final-video.webm" href="${URL.createObjectURL(b)}">Download final video</a><br><video controls src="${URL.createObjectURL(b)}" style="width:100%"></video></div>`)}
+// Resumable upload via Worker chunks
+async function upGo(){const f=$("#uf").files[0];if(!f||!$("#ut").value)return out(fail(new Error("Choose a video file and enter a title.")));if($("#uk").value==="")return out(fail(new Error("Choose the video's audience setting.")));
+ const key="up:"+f.name+":"+f.size,saved=ls(key);if(!confirm(`Upload "${$("#ut").value}" as ${$("#us").value?"scheduled":$("#up").value} to your channel?`+(saved?"\n\nAn interrupted upload of this file was found and will resume.":"")))return;
+ try{let url=saved?.url,off=0;if(!url){url=(await api("/api/upload/init",{approved:true,size:f.size,type:f.type,title:$("#ut").value,description:$("#ud").value,tags:$("#ug").value.split(",").map(s=>s.trim()).filter(Boolean),privacyStatus:$("#up").value,madeForKids:$("#uk").value=="true",publishAt:$("#us").value?new Date($("#us").value).toISOString():undefined})).uploadUrl;sv(key,{url})}
+ const send=async(s,blob)=>{const r=await fetch(API+"/api/upload/chunk?"+q({u:url,s,t:f.size}),{method:"POST",headers:{"X-Admin-Key":adminKey(),"Content-Type":"application/octet-stream"},body:blob});const d=await r.json();if(!r.ok)throw new Error(d.error);return d};
+ if(saved){off=(await send(0,new Blob([]))).next||0}
+ const CH=8*1024*1024;let fails=0;
+ while(off<f.size){out(`<div class="card">Uploading ${Math.round(off/f.size*100)}%</div>`);try{const d=await send(off,f.slice(off,off+CH));fails=0;
+  if(d.done){localStorage.removeItem(key);return d.video?.id?out(`<div class="card ok">YouTube confirmed the upload. <a href="https://youtu.be/${d.video.id}" target="_blank" rel="noopener">Open video</a> (ID ${d.video.id})</div>`):out(fail(new Error("No video ID returned.")))}off=d.next}
+  catch(e){if(++fails>3)throw new Error(e.message+" Upload paused; pick the same file and click upload again to resume.");try{off=(await send(0,new Blob([]))).next||0}catch{}}}
+ out(fail(new Error("Finished sending but YouTube did not confirm. Check Studio.")))}catch(e){out(fail(e))}}
+
+const sceneClips={};
+function toEditor(){const ks=Object.keys(sceneClips).map(Number).sort((a,b)=>a-b);if(!ks.length)return alert("Attach at least one generated clip first.");const sc=ls("plan",{}).scenes||[];
+ tabs.editor();clips=ks.map(k=>({file:sceneClips[k],s:0,e:0,cap:""}));edDraw()}
+function setExtra(){setTimeout(depStatus,0);return `<div class="card"><b>YouTube AI Playground link</b><p class="mute">The Playground has no public API, so this app can't generate clips for you or fill its prompt box. Paste the URL you use; scene cards will open it, and you attach each downloaded clip back to its scene.</p>
+ ${inp("pgu","Playground URL",ls("pg",""))}${btn("Save","sv('pg',$('#pgu').value)","s")}</div>
+ <div class="card"><b>Deploy</b><p class="mute">Runs the GitHub Actions workflow that deploys the Worker and the website to Cloudflare.</p>${btn("Deploy now","depGo()")}<p id="dep" class="mute"></p></div>`}
+async function depGo(){if(!confirm("Deploy the latest code from GitHub to Cloudflare now?"))return;try{await api("/api/deploy",{approved:true});$("#dep").textContent="Deploy started…";setTimeout(depStatus,6000)}catch(e){$("#dep").innerHTML=`<span class="err">${esc(e.message)}</span>`}}
+async function depStatus(){const el=$("#dep");if(!el)return;try{const r=await api("/api/deploy/status");el.innerHTML=r.status=="none"?"No deploys yet.":`Last deploy: ${esc(r.status)}${r.conclusion?" · "+esc(r.conclusion):""} · <a href="${esc(r.url)}" target="_blank" rel="noopener">details</a>`;if(r.status!="completed"&&r.status!="none")setTimeout(depStatus,8000)}catch(e){el.textContent=""}}
+function vSeo(v,kw){const t=v.snippet.title,d=v.snippet.description,tg=v.snippet.tags||[],words=kw.toLowerCase().split(/\s+/).filter(w=>w.length>3);
+ const c=[[t.length>=30&&t.length<=70,`Title length ${t.length} (aim 30-70)`],[!words.length||words.some(w=>t.toLowerCase().includes(w)),"Title contains a channel keyword"],[d.length>=200,`Description ${d.length} chars (aim 200+)`],[/#\w+|https?:\/\//.test(d),"Description has hashtags or links"],[tg.length>=5,`${tg.length} tags (aim 5+)`]];
+ return{score:Math.round(c.filter(x=>x[0]).length/c.length*100),checks:c}}
+function growth(v,med){const age=Math.max(.5,(Date.now()-new Date(v.snippet.publishedAt))/864e5),vpd=+v.statistics.viewCount/age;if(age<2)return["Too new to judge","#5b6678"];return vpd>=1.5*med?["High (beating your median)","#1b7f3b"]:vpd>=.6*med?["Medium","#1b6ef3"]:["Low (below your median)","#c62828"]}
+tabs.seo=async()=>{load();try{const [c,vl]=await Promise.all([api("/api/channel"),api("/api/videos")]);videos=vl;const sc=scores(c,vl),kw=c.brandingSettings?.channel?.keywords||"";
+ const vpd=vl.map(v=>+v.statistics.viewCount/Math.max(.5,(Date.now()-new Date(v.snippet.publishedAt))/864e5)).sort((a,b)=>a-b),med=vpd[Math.floor(vpd.length/2)]||1;
+ m.innerHTML=`<h2>SEO &amp; Growth</h2><div class="card"><div class="grid">${ring(sc.seo,"Channel SEO")}${ring(sc.perf,"Content performance")}${ring(Math.round(vl.reduce((a,v)=>a+vSeo(v,kw).score,0)/(vl.length||1)),"Avg video SEO")}</div><p class="mute">Scores use this app's checklist, not a YouTube metric. Growth chance compares each video's views per day with your own median.</p></div>
+ <div id="auto" class="card">Running AI analysis of your channel and related viral videos…</div>`+vl.map((v,i)=>{const s=vSeo(v,kw),g=growth(v,med);return `<div class="card"><b>${esc(v.snippet.title)}</b><div class="mute">${n(v.statistics.viewCount)} views</div>
+ <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${ring(s.score,"Video SEO")}<div><b style="color:${g[1]}">Growth chance: ${g[0]}</b>${s.checks.map(x=>`<div class="${x[0]?"ok":"err"}">${x[0]?"✓":"✗"} ${esc(x[1])}</div>`).join("")}</div></div>
+ ${btn("Compare with related viral videos",`cmpGo(${i})`,"s")} ${btn("Edit & apply AI changes",`tabs.vids()`,"s")}<div id="cmp${i}"></div></div>`}).join("");autoGo()}catch(e){m.innerHTML=fail(e)}};
+async function autoGo(fresh){const b=$("#auto");try{const r=await api("/api/auto"+(fresh?"?fresh=1":""));const a=r.ai;
+ b.innerHTML=`<b>Automatic suggestions</b> <span class="mute">${r.cached?"(cached under an hour)":""} niche used: ${esc(r.niche)}</span>`+(a?`<h4>Do these first</h4>${(a.priorities||[]).map(x=>`<p><b>${esc(x.action)}</b> <span class="mute">(${esc(x.effort)} effort)</span><br>${esc(x.why)}</p>`).join("")}<h4>Next videos</h4><ul>${(a.nextVideos||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul><h4>Quick wins</h4><ul>${(a.quickWins||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul><h4>Versus related viral videos</h4><p>${esc(a.vsViral)}</p>`:`<pre>${esc(r.raw)}</pre>`)+
+ `<h4>Related recent viral videos</h4>${r.viral.slice(0,6).map(x=>`<div class="mute"><a href="https://youtu.be/${x.id}" target="_blank" rel="noopener">${esc(x.title)}</a> · ${n(x.views)} views${x.ratio?` · ${x.ratio}x channel subs`:""}</div>`).join("")}<br>${btn("Refresh analysis","autoGo(1)","s")}`}catch(e){b.innerHTML=fail(e)}}
+async function cmpGo(i){const b=$("#cmp"+i);b.innerHTML="Comparing…";try{const r=await api("/api/video/compare?id="+videos[i].id),a=r.ai,l=(t,x)=>x?.length?`<h4>${t}</h4><ul>${x.map(y=>`<li>${esc(y)}</li>`).join("")}</ul>`:"";
+ b.innerHTML=a?`<p><b>${esc(a.verdict)}</b></p>${l("Gaps",a.gaps)}${l("Title ideas",a.titleIdeas)}${l("Tag ideas",a.tagIdeas)}${l("Description tips",a.descriptionTips)}${l("Thumbnail tips",a.thumbnailTips)}`:`<pre>${esc(r.raw)}</pre>`;
+ b.innerHTML+=`<h4>Compared against (search: ${esc(r.query)})</h4>${r.viral.slice(0,6).map(x=>`<div class="mute"><a href="https://youtu.be/${x.id}" target="_blank" rel="noopener">${esc(x.title)}</a> · ${n(x.views)} views · ${esc(x.channel)}</div>`).join("")}`}catch(e){b.innerHTML=fail(e)}}
+
+const DN=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+function localOf(day,h){const d=new Date();d.setUTCHours(h,0,0,0);for(let i=0;i<8&&d.getUTCDay()!=day;i++)d.setUTCDate(d.getUTCDate()+1);return d.toLocaleString([],{weekday:"long",hour:"numeric"})}
+tabs.auto=async()=>{load();try{const [b,c,pr]=await Promise.all([api("/api/besttime"),api("/api/auto/cfg"),api("/api/auto/prepared")]);window._pr=pr;
+ m.innerHTML=`<h2>Autopilot</h2><div class="card"><b>Suggested upload times</b> <span class="mute">(your local time, ${esc(b.confidence)} confidence, ${b.sample} videos analyzed)</span>
+ ${b.slots.map(x=>`<div>${localOf(x.day,x.hour)} · about ${n(x.avgViewsPerDay)} views/day for videos posted then (${x.videos} video${x.videos>1?"s":""})</div>`).join("")||"<p>Not enough published videos yet.</p>"}
+ <p class="mute">${esc(b.note)} No upload time can guarantee views.</p></div>
+ <div class="card"><b>Autopilot settings</b>${inp("an","Niche to research (blank = your channel keywords)",c.niche)}<label>Max auto-uploads per day <input type="number" id="am" min="1" max="3" value="${c.maxPerDay||1}"></label>
+ <label><input type="checkbox" id="ae2" style="width:auto" ${c.enabled?"checked":""}> Autopilot ON (runs even when this app is closed)</label><br>${btn("Save","apCfg()")}</div>
+ <div class="card"><b>Schedule a run</b><p class="mute"><b>Upload mode</b>: you provide a finished video; at the time, the app researches viral videos, writes the SEO title, description and tags, and uploads it. <b>Plan mode</b>: it researches and writes the idea, script, scene prompts and metadata, then alerts you; you generate the clips in the Playground, because that tool can't be automated.</p>
+ <label>Time <input type="datetime-local" id="aw"></label><select id="amo" style="padding:10px"><option value="plan">Plan mode</option><option value="upload">Upload mode</option></select>
+ ${inp("at2","What is the video about? (upload mode)")}<input type="file" id="afl" accept="video/*"><label>Visibility <select id="apv"><option>private</option><option>unlisted</option><option>public</option></select></label>
+ <label>Audience <select id="aku"><option value="">Choose…</option><option value="true">Made for kids</option><option value="false">Not made for kids</option></select></label>
+ <label><input type="checkbox" id="asy" style="width:auto"> Contains realistic AI-generated content (adds YouTube's disclosure)</label><br>${btn("Schedule","apSlot()")}<div id="out"></div></div>
+ <div class="card"><b>Scheduled runs</b>${c.slots.map(x=>`<div style="margin:8px 0"><b>${new Date(x.when).toLocaleString()}</b> · ${x.mode} · <b>${x.status}</b> ${esc(x.error||"")}<br>${x.status=="scheduled"||x.status=="failed"?btn("Run now",`apRun('${x.id}')`,"s"):""} ${btn("Delete",`apDel('${x.id}')`,"s")}</div>`).join("")||"<p>None yet.</p>"}</div>
+ <div class="card"><b>Prepared plans</b>${pr.map((x,i)=>`<div style="margin:8px 0">${esc(x.plan.metadata?.title||"Plan")} · ${new Date(x.at).toLocaleString()} ${btn("Open in Video Maker",`apOpen(${i})`,"s")}</div>`).join("")||"<p>None yet.</p>"}</div>
+ <div class="card"><b>History</b>${c.log.map(l=>`<div class="${l.ok?"ok":"err"}">${new Date(l.ts).toLocaleString()} · ${l.mode} · ${l.ok?(l.videoId?`<a href="https://youtu.be/${l.videoId}" target="_blank" rel="noopener">${esc(l.title)}</a>`:esc(l.prepared)):esc(l.error)}</div>`).join("")||"<p>No runs yet.</p>"}</div>`}catch(e){m.innerHTML=fail(e)}};
+async function apCfg(){const on=$("#ae2").checked;if(on&&!confirm("Turn autopilot ON? The app will act on your channel at scheduled times without you opening it."))return;try{await api("/api/auto/cfg",{enabled:on,niche:$("#an").value,maxPerDay:+$("#am").value,approved:true});tabs.auto()}catch(e){alert(e.message)}}
+async function apSlot(){try{if($("#aku").value==="")throw new Error("Choose the audience setting.");const mode=$("#amo").value;let key;
+ if(mode=="upload"){const f=$("#afl").files[0];if(!f)throw new Error("Choose the finished video file.");if(f.size>95*1024*1024)throw new Error("Files over about 95 MB can't be queued through the Worker yet. Compress it or upload it manually.");
+  out('<div class="card">Uploading to queue…</div>');const r=await fetch(API+"/api/queue/put?"+q({name:f.name,type:f.type}),{method:"POST",headers:{"X-Admin-Key":adminKey()},body:f});const d=await r.json();if(!r.ok)throw new Error(d.error);key=d.key}
+ if(!confirm("Schedule this run? In upload mode it will publish to your channel automatically at that time."))return;
+ await api("/api/auto/slot",{approved:true,when:new Date($("#aw").value).toISOString(),mode,key,topic:$("#at2").value,privacy:$("#apv").value,madeForKids:$("#aku").value=="true",synthetic:$("#asy").checked});tabs.auto()}catch(e){out(fail(e))}}
+async function apRun(id){if(!confirm("Run this now? In upload mode it will publish immediately."))return;try{await api("/api/auto/runnow",{id,approved:true});tabs.auto()}catch(e){alert(e.message)}}
+async function apDel(id){if(!confirm("Delete this scheduled run (and its queued video)?"))return;await api("/api/auto/slot/delete",{id});tabs.auto()}
+function apOpen(i){sv("plan",{..._pr[i].plan,done:[]});document.querySelector('[data-t="maker"]').click()}
+window.tabs=tabs;
+function edit(i){const v=videos[i].snippet;
+  $("#e"+i).innerHTML=`<div style="margin-top:10px"><input id="t${i}" value="${esc(v.title)}" maxlength="100">
+  <textarea id="d${i}">${esc(v.description)}</textarea><input id="g${i}" value="${esc((v.tags||[]).join(", "))}">
+  ${vis(v,i)}<button class="p" onclick="save(${i})">Save to YouTube</button></div>`}
+const vis=(v,i)=>{const x=videos[i];return `<label>Visibility <select id="p${i}"><option ${x.status.privacyStatus=="public"?"selected":""}>public</option><option ${x.status.privacyStatus=="unlisted"?"selected":""}>unlisted</option><option ${x.status.privacyStatus=="private"?"selected":""}>private</option></select></label>
+ <label>Audience <select id="k${i}"><option value="false" ${x.status.madeForKids?"":"selected"}>Not made for kids</option><option value="true" ${x.status.madeForKids?"selected":""}>Made for kids</option></select></label><p class="mute">Choose by the video's real audience. "Not made for kids" is not the same as 18+.</p>`};
+async function save(i,sug){
+  const body={id:videos[i].id,title:$("#t"+i).value,description:$("#d"+i).value,tags:$("#g"+i).value.split(",").map(s=>s.trim()).filter(Boolean),privacyStatus:$("#p"+i)?.value,madeForKids:$("#k"+i)?$("#k"+i).value=="true":undefined};
+  if(!confirm("Send these changes to YouTube?"))return;
+  try{await api("/api/video/update",{...body,approved:true});alert("Updated on YouTube.");tabs.vids()}catch(e){alert(e.message)}}
+async function improve(i){const box=$("#e"+i);box.innerHTML='<p class="mute">Analyzing…</p>';
+  try{const r=await api("/api/video/improve",{id:videos[i].id});const s=r.suggestion;
+  if(!s){box.innerHTML=`<pre>${esc(r.raw)}</pre>`;return}
+  box.innerHTML=`<div style="margin-top:10px"><p class="mute">Suggestion (nothing is changed until you save):</p>
+  <input id="t${i}" value="${esc(s.title)}" maxlength="100"><textarea id="d${i}">${esc(s.description)}</textarea>
+  <input id="g${i}" value="${esc((s.tags||[]).join(", "))}">${vis(s,i)}<p><i>${esc(s.reasons)}</i></p>
+  <button class="p" onclick="save(${i})">Apply changes</button></div>`}
+  catch(e){box.innerHTML=fail(e)}}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on"));b.classList.add("on");tabs[b.dataset.t]()});
+tabs.dash();
+</script></body></html>
