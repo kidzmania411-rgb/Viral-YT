@@ -1,0 +1,19 @@
+name = "viral-growth-ai"
+main = "index.js"
+compatibility_date = "2025-01-01"
+[ai]
+binding = "AI"
+[[kv_namespaces]]
+binding = "TOKENS"
+id = "PUT_YOUR_KV_NAMESPACE_ID_HERE"
+# Secrets (set in Cloudflare, not here): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ENC_KEY, ADMIN_KEY, APP_URL, GH_TOKEN, NTFY_TOPIC (optional, for phone alerts)
+[[r2_buckets]]
+binding = "QUEUE"
+bucket_name = "viral-growth-queue"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+GH_REPO = "kidzmania411-rgb/viral-growth-ai"
+GH_BRANCH = "main"
