@@ -110,6 +110,7 @@ async function runSlot(env, cfg, slot) {
   const niche = cfg.niche || ((await getChannel(env)).brandingSettings.channel?.keywords || "").replace(/"/g, "").split(" ").slice(0, 4).join(" ");
   const viral = await research(env, niche);
   if (slot.mode === "upload") {
+    if (!env.QUEUE) throw new Error("R2 queue not set up; upload mode unavailable.");
     const obj = await env.QUEUE.get(slot.key); if (!obj) throw new Error("Video file missing from the queue.");
     const meta = await genMeta(env, slot.topic, niche, viral), tok = await accessToken(env);
     const st = { privacyStatus: slot.privacy, selfDeclaredMadeForKids: !!slot.madeForKids, ...(slot.synthetic ? { containsSyntheticMedia: true } : {}) };
@@ -403,6 +404,7 @@ export default {
       if (url.pathname === "/api/auto/cfg" && req.method === "GET") return json(env, await kget(env, "ap", { enabled: false, slots: [], log: [], niche: "", maxPerDay: 1 }));
       if (url.pathname === "/api/auto/cfg") { const b = await req.json(), c = await kget(env, "ap", { slots: [], log: [] }); Object.assign(c, { enabled: !!b.enabled, niche: String(b.niche || "").slice(0, 100), maxPerDay: Math.min(3, +b.maxPerDay || 1) }); if (b.enabled) need(b); await kput(env, "ap", c); return json(env, { ok: true }); }
       if (url.pathname === "/api/queue/put" && req.method === "POST") {
+        if (!env.QUEUE) throw new HttpError(400, "Upload mode needs an R2 bucket, which isn't set up. Use Plan mode, or add the R2 binding.");
         const key = "q/" + Date.now() + "-" + (url.searchParams.get("name") || "video").replace(/[^\w.\-]/g, "_");
         await env.QUEUE.put(key, req.body, { httpMetadata: { contentType: url.searchParams.get("type") || "video/mp4" } }); return json(env, { key });
       }

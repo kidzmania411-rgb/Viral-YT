@@ -7,9 +7,10 @@ binding = "AI"
 binding = "TOKENS"
 id = "PUT_YOUR_KV_NAMESPACE_ID_HERE"
 # Secrets (set in Cloudflare, not here): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ENC_KEY, ADMIN_KEY, APP_URL, GH_TOKEN, NTFY_TOPIC (optional, for phone alerts)
-[[r2_buckets]]
-binding = "QUEUE"
-bucket_name = "viral-growth-queue"
+# Optional, needs a payment method on file (free tier applies). Uncomment to enable Autopilot upload mode:
+# [[r2_buckets]]
+# binding = "QUEUE"
+# bucket_name = "viral-growth-queue"
 
 [triggers]
 crons = ["*/15 * * * *"]
