@@ -16,5 +16,5 @@ id = "199a1656fb184be78b8633ffd3609902"
 crons = ["*/15 * * * *"]
 
 [vars]
-GH_REPO = "kidzmania411-rgb/viral-growth-ai"
+GH_REPO = "kidzmania411-rgb/Viral-YT"
 GH_BRANCH = "main"
